@@ -5,9 +5,9 @@ one underlying model and dataset, viewed through **two lenses** — an IT/Produc
 lens (service usage, tech support, contract/infrastructure signals) and a
 Business/Finance lens (revenue at risk, monthly/total charges, retention ROI).
 
-> Status: 🚧 In progress. This README is a skeleton and will be filled in as each
-> stage of the project log below is completed. Nothing here should be read as a
-> final result yet — see the "Results" section for the honest, current state.
+> Status: ✅ Core pipeline complete (background research → EDA → baseline → improved
+> model → evaluation → case studies → demo). See "Results" below for the real,
+> honestly-reported numbers.
 
 ## Why this project
 
@@ -42,25 +42,31 @@ label.
 ## Project log (research-log structure)
 
 This project is built and documented as a real research log, in this order.
-Each stage is only marked done once it has real executed output behind it.
+Full detail, real executed code, and figures are in
+`notebooks/churn_research_log.ipynb`.
 
-- [ ] **1. Background research** — what churn modeling is, common pitfalls
-      (class imbalance, leakage via `TotalCharges`/`tenure`), why Telco churn
-      is a standard benchmark, prior public approaches on this dataset
-- [ ] **2. Data exploration** — schema, missingness, class balance, univariate
-      and bivariate views split by the IT lens vs. the Business lens
-- [ ] **3. Baseline model** — a simple, honestly-scored baseline (logistic
-      regression) built and evaluated *before* anything fancier
-- [ ] **4. Improved model** — a stronger model (e.g. gradient boosting) with
-      proper handling of class imbalance and categorical encoding
-- [ ] **5. Evaluation** — honest metrics (precision/recall/F1/ROC-AUC/PR-AUC,
-      not just accuracy given class imbalance), compared against the baseline
-- [ ] **6. Annotated reasoning / case studies** — 3–5 real customer cases with
-      model reasoning traces, including at least one fully root-caused failure
-- [ ] **7. Demo** — two-tab dashboard (IT view / Business view) on the same
-      underlying predictions
-- [ ] **8. Final README** — this file, filled in with real numbers and honest
-      limitations once everything above is done
+- [x] **1. Background research** — churn modeling fundamentals, why this
+      dataset is a standard benchmark, and pitfalls checked for explicitly:
+      class imbalance, `TotalCharges`/`tenure` leakage risk, blank-string
+      missingness
+- [x] **2. Data exploration** — confirmed 11 rows with unparseable
+      `TotalCharges` (all `tenure=0`, dropped), confirmed 26.6% churn rate,
+      confirmed `TotalCharges` ≈ `tenure × MonthlyCharges` (corr 0.9996) →
+      dropped `TotalCharges` from features to avoid redundant/leaky signal
+- [x] **3. Baseline model** — logistic regression, scored honestly *before*
+      anything fancier (see Results)
+- [x] **4. Improved model** — XGBoost with `scale_pos_weight` for class
+      imbalance — **not a uniform win**; it trades precision for recall
+      rather than beating the baseline outright (see Results)
+- [x] **5. Evaluation** — feature importance (IT lens) + revenue-at-risk
+      (Business lens); includes one visible correction where an earlier
+      written claim didn't match the actual printed output
+- [x] **6. Annotated reasoning / case studies** — 4 real customers (true
+      positive, true negative, false positive, false negative), with the
+      false negative fully root-caused
+- [x] **7. Demo** — two-tab Streamlit dashboard (IT view / Business view) in
+      `demo/app.py`, running against the actual saved trained model
+- [x] **8. Final README** — this section, with real numbers below
 
 ## Repo structure
 ```
@@ -75,14 +81,57 @@ saas-churn-business-it-analytics/
 └── demo/                 # Streamlit two-view dashboard
 ```
 
-## Honest limitations (to be expanded once the modeling stage is done)
-- Single dataset snapshot, not a live production feed — no temporal
-  drift/monitoring story, which a real IT/Ops deployment would need
-- `TotalCharges` is highly collinear with `tenure` × `MonthlyCharges` and is a
-  known soft-leakage risk in this dataset; handling of this will be documented
-  explicitly in the modeling notebook, not silently dropped without comment
-
 ## Results
-_Not yet available — baseline and improved model results will be added here
-once Stage 3–5 are complete, with the actual evaluated numbers, not
-projections._
+
+All numbers below are real, executed outputs from `notebooks/churn_research_log.ipynb`
+(75/25 stratified train/test split, `random_state=42`), not projections.
+
+| Metric | Baseline (Logistic Regression) | Improved (XGBoost) |
+|---|---|---|
+| Accuracy | 0.8066 | 0.7435 |
+| Precision | 0.6553 | 0.5112 |
+| Recall | 0.5739 | 0.7794 |
+| F1 | 0.6119 | 0.6175 |
+| ROC-AUC | 0.8383 | 0.8333 |
+| PR-AUC | 0.6215 | 0.6433 |
+
+**Honest headline:** XGBoost does not beat the baseline on accuracy, precision, or ROC-AUC —
+they're essentially tied on ROC-AUC. What it does is trade precision for a large recall gain
+(+0.21), which is a deliberate, defensible choice *for this use case specifically* (missing an
+actual churner typically costs more than an unnecessary retention offer), not a clean win across
+every metric. Full reasoning is in Section 4 of the notebook.
+
+**IT / Product lens — top churn drivers:** `Contract` type (two-year and one-year vs.
+month-to-month) and `InternetService` (fiber vs. none) dominate feature importance. `tenure`
+ranks 8th, not top-3 — an earlier draft of this notebook claimed otherwise and the notebook
+contains a visible correction rather than a silent edit.
+
+**Business / Finance lens — revenue at risk (test set, 1,758 customers):**
+- Total monthly recurring revenue: $113,319.20
+- Flagged high-risk: 712 customers (40.5%), carrying $53,609.10/month (47.3% of test MRR)
+- Correctly-flagged (true positive) MRR: $27,654.30/month
+
+## Case studies
+Four real customers from the test set are walked through in Section 6 of the notebook: a
+confidently-correct true positive, a confidently-correct true negative, a false positive (the
+real cost of the recall-favoring model choice), and a false negative that is fully root-caused —
+the model's two strongest "safe" signals (long contract, no internet service) both pointed the
+wrong way for one specific early-tenure customer who churned anyway.
+
+## Honest limitations
+- Single dataset snapshot, not a live production feed — no temporal drift/monitoring story,
+  which a real IT/Ops deployment would need
+- `TotalCharges` was dropped from the model features (not the dataset) after confirming it's
+  ≈`tenure × MonthlyCharges` (corr 0.9996) — a documented decision, not a silent one
+- The higher-recall model systematically under-flags early churn among customers who otherwise
+  look low-risk on contract type and service tier (see the root-caused false negative case) —
+  a real blind spot, not a hypothetical one
+- "Flagged as high-risk" is not "will definitely churn" — the demo explicitly caveats this next
+  to the revenue-at-risk numbers
+
+## Running the demo
+```
+cd demo
+pip install -r requirements.txt
+streamlit run app.py
+```
