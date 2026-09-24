@@ -1,0 +1,18 @@
+# Secrets / local config
+.env
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# OS
+.DS_Store
+
+# Large/raw data artifacts we don't want bloating the repo
+data/raw/*.csv.bak
+
+# Jupyter
+*.ipynb_checkpoints
