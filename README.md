@@ -89,11 +89,11 @@ All numbers below are real, executed outputs from `notebooks/churn_research_log.
 | Metric | Baseline (Logistic Regression) | Improved (XGBoost) |
 |---|---|---|
 | Accuracy | 0.8066 | 0.7435 |
-| Precision | 0.6553 | 0.5112 |
-| Recall | 0.5739 | 0.7794 |
-| F1 | 0.6119 | 0.6175 |
-| ROC-AUC | 0.8383 | 0.8333 |
-| PR-AUC | 0.6215 | 0.6433 |
+| Precision | 0.6553 | 0.5111 |
+| Recall | 0.5739 | 0.7859 |
+| F1 | 0.6119 | 0.6194 |
+| ROC-AUC | 0.8383 | 0.8343 |
+| PR-AUC | 0.6215 | 0.6441 |
 
 **Honest headline:** XGBoost does not beat the baseline on accuracy, precision, or ROC-AUC —
 they're essentially tied on ROC-AUC. What it does is trade precision for a large recall gain
@@ -103,13 +103,13 @@ every metric. Full reasoning is in Section 4 of the notebook.
 
 **IT / Product lens — top churn drivers:** `Contract` type (two-year and one-year vs.
 month-to-month) and `InternetService` (fiber vs. none) dominate feature importance. `tenure`
-ranks 8th, not top-3 — an earlier draft of this notebook claimed otherwise and the notebook
+ranks 9th, not top-3 — an earlier draft of this notebook claimed otherwise and the notebook
 contains a visible correction rather than a silent edit.
 
 **Business / Finance lens — revenue at risk (test set, 1,758 customers):**
 - Total monthly recurring revenue: $113,319.20
-- Flagged high-risk: 712 customers (40.5%), carrying $53,609.10/month (47.3% of test MRR)
-- Correctly-flagged (true positive) MRR: $27,654.30/month
+- Flagged high-risk: 718 customers (40.8%), carrying $54,048.60/month (47.7% of test MRR)
+- Correctly-flagged (true positive) MRR: $27,869.30/month
 
 ## Case studies
 Four real customers from the test set are walked through in Section 6 of the notebook: a
